@@ -1,0 +1,812 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Cash Flow Tracker — Pemasukan & Pengeluaran Bulanan</title>
+    <meta
+      name="description"
+      content="Catat dan pantau arus kas bulanan. Pemasukan dan pengeluaran dengan grafik."
+    />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Figtree:wght@300;400;500;600;700;800&family=Red+Hat+Mono:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.2/sql-wasm.js"></script>
+    <style>
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      :root {
+        --bg: #0c0f14;
+        --card: #161a23;
+        --card2: #1e232e;
+        --text: #e2e8f0;
+        --dim: #64748b;
+        --line: #2a3040;
+        --green: #10b981;
+        --green-bg: rgba(16, 185, 129, 0.1);
+        --red: #f43f5e;
+        --red-bg: rgba(244, 63, 94, 0.1);
+        --blue: #3b82f6;
+        --gold: #f59e0b;
+        --font: "Figtree", sans-serif;
+        --mono: "Red Hat Mono", monospace;
+        --space-sm: clamp(8px, 2vw, 16px);
+        --space-md: clamp(16px, 3vw, 24px);
+        --space-lg: clamp(24px, 4vw, 40px);
+        --space-xl: clamp(32px, 5vw, 60px);
+        --radius: 12px;
+      }
+      body {
+        font-family: var(--font);
+        background: var(--bg);
+        color: var(--text);
+        min-height: 100vh;
+        font-size: clamp(14px, 1.6vw, 16px);
+        line-height: 1.6;
+        overflow-x: hidden;
+      }
+      .container {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 0 clamp(16px, 5vw, 60px);
+      }
+
+      header {
+        padding: var(--space-lg) 0 var(--space-md);
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: var(--space-sm);
+      }
+      .badge {
+        font-family: var(--mono);
+        font-size: 10px;
+        color: var(--green);
+        text-transform: uppercase;
+        letter-spacing: 2px;
+        margin-bottom: 4px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      h1 {
+        font-size: clamp(24px, 5vw, 40px);
+        font-weight: 800;
+        letter-spacing: -0.5px;
+      }
+      h1 span {
+        color: var(--green);
+      }
+      .subtitle {
+        color: var(--dim);
+        font-size: clamp(13px, 1.4vw, 15px);
+        font-weight: 300;
+      }
+      .header-actions {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .btn {
+        padding: 12px 18px;
+        border-radius: var(--radius);
+        font-family: var(--font);
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 48px;
+        transition: all 0.2s;
+        border: none;
+      }
+      .btn-green {
+        background: var(--green);
+        color: #fff;
+      }
+      .btn-green:hover {
+        background: #059669;
+      }
+      .btn-red {
+        background: var(--red);
+        color: #fff;
+      }
+      .btn-red:hover {
+        background: #dc2626;
+      }
+      .btn-ghost {
+        background: transparent;
+        border: 1px solid var(--line);
+        color: var(--dim);
+      }
+      .btn-ghost:hover {
+        border-color: var(--green);
+        color: var(--green);
+      }
+
+      /* Month Nav */
+      .month-nav {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: var(--space-md);
+        margin: var(--space-md) 0;
+      }
+      .month-btn {
+        width: 44px;
+        height: 44px;
+        border-radius: 50%;
+        background: var(--card);
+        border: 1px solid var(--line);
+        color: var(--text);
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.2s;
+      }
+      .month-btn:hover {
+        border-color: var(--green);
+        color: var(--green);
+      }
+      .month-label {
+        font-family: var(--mono);
+        font-size: clamp(16px, 2vw, 20px);
+        font-weight: 700;
+        min-width: 200px;
+        text-align: center;
+      }
+
+      /* Stats */
+      .stats {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+        gap: var(--space-sm);
+        margin-bottom: var(--space-md);
+      }
+      .stat {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        padding: var(--space-md);
+        position: relative;
+        overflow: hidden;
+      }
+      .stat::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 3px;
+      }
+      .stat:nth-child(1)::before {
+        background: var(--green);
+      }
+      .stat:nth-child(2)::before {
+        background: var(--red);
+      }
+      .stat:nth-child(3)::before {
+        background: var(--blue);
+      }
+      .stat-label {
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--dim);
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+      }
+      .stat-value {
+        font-family: var(--mono);
+        font-size: clamp(20px, 3vw, 28px);
+        font-weight: 700;
+        margin-top: 4px;
+      }
+      .stat-sub {
+        font-family: var(--mono);
+        font-size: 11px;
+        color: var(--dim);
+        margin-top: 2px;
+      }
+
+      /* Bar chart */
+      .chart-section {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        padding: var(--space-md);
+        margin-bottom: var(--space-md);
+      }
+      .chart-title {
+        font-size: 14px;
+        font-weight: 700;
+        margin-bottom: var(--space-md);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--blue);
+      }
+      .mini-bars {
+        display: flex;
+        align-items: flex-end;
+        gap: 4px;
+        height: 120px;
+      }
+      .mini-bar-group {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 2px;
+        height: 100%;
+      }
+      .mini-bar-wrap {
+        flex: 1;
+        display: flex;
+        align-items: flex-end;
+        gap: 2px;
+        width: 100%;
+      }
+      .mini-bar {
+        flex: 1;
+        border-radius: 3px 3px 0 0;
+        min-height: 2px;
+        transition: height 0.5s;
+      }
+      .mini-bar.income {
+        background: var(--green);
+      }
+      .mini-bar.expense {
+        background: var(--red);
+      }
+      .mini-bar-label {
+        font-family: var(--mono);
+        font-size: 9px;
+        color: var(--dim);
+        text-align: center;
+      }
+
+      /* Transactions */
+      .tx-section {
+        margin-bottom: var(--space-xl);
+      }
+      .tx-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: var(--space-sm);
+      }
+      .tx-title {
+        font-size: 16px;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .tx-list {
+      }
+      .tx-day {
+        font-family: var(--mono);
+        font-size: 11px;
+        color: var(--dim);
+        padding: 8px 0;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        border-bottom: 1px solid var(--line);
+      }
+      .tx-item {
+        display: flex;
+        align-items: center;
+        gap: var(--space-sm);
+        padding: 12px 0;
+        border-bottom: 1px solid rgba(42, 48, 64, 0.5);
+      }
+      .tx-icon {
+        width: 40px;
+        height: 40px;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 18px;
+        flex-shrink: 0;
+      }
+      .tx-info {
+        flex: 1;
+        min-width: 0;
+      }
+      .tx-name {
+        font-weight: 600;
+        font-size: 14px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .tx-cat {
+        font-size: 12px;
+        color: var(--dim);
+      }
+      .tx-amount {
+        font-family: var(--mono);
+        font-size: clamp(14px, 1.6vw, 16px);
+        font-weight: 700;
+        white-space: nowrap;
+      }
+      .tx-amount.income {
+        color: var(--green);
+      }
+      .tx-amount.expense {
+        color: var(--red);
+      }
+      .tx-del {
+        background: none;
+        border: none;
+        color: var(--dim);
+        cursor: pointer;
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.2s;
+      }
+      .tx-del:hover {
+        background: var(--red-bg);
+        color: var(--red);
+      }
+
+      .empty {
+        text-align: center;
+        padding: var(--space-xl);
+        color: var(--dim);
+      }
+
+      /* Modal */
+      .modal-bg {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.5);
+        z-index: 1000;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: var(--space-md);
+      }
+      .modal-bg.active {
+        display: flex;
+      }
+      .modal {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        padding: var(--space-md);
+        width: 100%;
+        max-width: 440px;
+        position: relative;
+      }
+      .modal-close {
+        position: absolute;
+        top: 12px;
+        right: 12px;
+        background: none;
+        border: none;
+        color: var(--dim);
+        cursor: pointer;
+        width: 44px;
+        height: 44px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .modal h3 {
+        font-size: 20px;
+        margin-bottom: var(--space-md);
+      }
+      .field {
+        margin-bottom: var(--space-sm);
+      }
+      .field label {
+        display: block;
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--dim);
+        margin-bottom: 4px;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+      }
+      .field input,
+      .field select {
+        width: 100%;
+        padding: 12px;
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        font-size: 14px;
+        font-family: var(--font);
+        color: var(--text);
+        outline: none;
+        min-height: 48px;
+      }
+      .field input:focus,
+      .field select:focus {
+        border-color: var(--green);
+      }
+      .field-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+      .btn-save {
+        width: 100%;
+        padding: 14px;
+        border: none;
+        border-radius: 8px;
+        font-size: 15px;
+        font-weight: 600;
+        cursor: pointer;
+        min-height: 48px;
+        margin-top: var(--space-sm);
+        color: #fff;
+      }
+      .btn-save.income {
+        background: var(--green);
+      }
+      .btn-save.expense {
+        background: var(--red);
+      }
+
+      footer {
+        padding: var(--space-lg) 0;
+        border-top: 1px solid var(--line);
+        text-align: center;
+        font-size: 12px;
+        color: var(--dim);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <div>
+          <div class="badge">
+            <i
+              data-lucide="arrow-left-right"
+              style="width: 12px; height: 12px"
+            ></i>
+            PROJECT #27 — FINANCE [SQLite]
+          </div>
+          <h1>Cash <span>Flow</span></h1>
+          <p class="subtitle">Pantau arus kas bulanan Anda</p>
+        </div>
+        <div class="header-actions">
+          <button class="btn btn-green" onclick="openModal('income')">
+            <i data-lucide="plus" style="width: 16px; height: 16px"></i>
+            Pemasukan
+          </button>
+          <button class="btn btn-red" onclick="openModal('expense')">
+            <i data-lucide="minus" style="width: 16px; height: 16px"></i>
+            Pengeluaran
+          </button>
+        </div>
+      </header>
+
+      <div class="month-nav">
+        <button class="month-btn" onclick="changeMonth(-1)">
+          <i data-lucide="chevron-left" style="width: 18px; height: 18px"></i>
+        </button>
+        <div class="month-label" id="monthLabel">Maret 2026</div>
+        <button class="month-btn" onclick="changeMonth(1)">
+          <i data-lucide="chevron-right" style="width: 18px; height: 18px"></i>
+        </button>
+      </div>
+
+      <div class="stats">
+        <div class="stat">
+          <div class="stat-label">Pemasukan</div>
+          <div class="stat-value" id="statIn" style="color: var(--green)">
+            Rp 0
+          </div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Pengeluaran</div>
+          <div class="stat-value" id="statOut" style="color: var(--red)">
+            Rp 0
+          </div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Saldo</div>
+          <div class="stat-value" id="statBal" style="color: var(--blue)">
+            Rp 0
+          </div>
+          <div class="stat-sub" id="statBalSub"></div>
+        </div>
+      </div>
+
+      <div class="tx-section">
+        <div class="tx-header">
+          <div class="tx-title">
+            <i
+              data-lucide="list"
+              style="width: 18px; height: 18px; color: var(--green)"
+            ></i>
+            Transaksi
+          </div>
+        </div>
+        <div class="tx-list" id="txList"></div>
+      </div>
+
+      <footer>
+        &copy; 2026 Cash Flow Tracker &mdash; Kelola arus kas dengan bijak.
+      </footer>
+    </div>
+
+    <div class="modal-bg" id="modal">
+      <div class="modal">
+        <button class="modal-close" onclick="closeModal()">
+          <i data-lucide="x" style="width: 20px; height: 20px"></i>
+        </button>
+        <h3 id="modalTitle">Tambah Pemasukan</h3>
+        <div class="field">
+          <label>Keterangan</label
+          ><input type="text" id="txName" placeholder="Gaji bulanan" />
+        </div>
+        <div class="field">
+          <label>Jumlah (Rp)</label
+          ><input
+            type="text"
+            id="txAmount"
+            placeholder="5.000.000"
+            inputmode="numeric"
+          />
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label>Kategori</label
+            ><select id="txCat">
+              <option>Gaji</option>
+              <option>Bonus</option>
+              <option>Investasi</option>
+              <option>Freelance</option>
+              <option>Makanan</option>
+              <option>Transport</option>
+              <option>Belanja</option>
+              <option>Tagihan</option>
+              <option>Hiburan</option>
+              <option>Kesehatan</option>
+              <option>Pendidikan</option>
+              <option>Lainnya</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Tanggal</label><input type="date" id="txDate" />
+          </div>
+        </div>
+        <button class="btn-save income" id="btnSave" onclick="saveTx()">
+          Simpan
+        </button>
+      </div>
+    </div>
+
+    <script>
+      lucide.createIcons();
+      let db;
+      let currentMonth = new Date().getMonth();
+      let currentYear = new Date().getFullYear();
+      let txType = "income";
+      const months = [
+        "Januari",
+        "Februari",
+        "Maret",
+        "April",
+        "Mei",
+        "Juni",
+        "Juli",
+        "Agustus",
+        "September",
+        "Oktober",
+        "November",
+        "Desember",
+      ];
+      const catIcons = {
+        Gaji: "💼",
+        Bonus: "🎁",
+        Investasi: "📈",
+        Freelance: "💻",
+        Makanan: "🍕",
+        Transport: "🚗",
+        Belanja: "🛒",
+        Tagihan: "📄",
+        Hiburan: "🎬",
+        Kesehatan: "💊",
+        Pendidikan: "📚",
+        Lainnya: "📦",
+      };
+      function fmtN(n) {
+        return Math.round(n).toLocaleString("id-ID");
+      }
+      function fmtRp(n) {
+        return "Rp " + fmtN(Math.abs(n));
+      }
+      function parseN(s) {
+        return parseInt(String(s).replace(/\D/g, ""), 10) || 0;
+      }
+
+      document.getElementById("txAmount").addEventListener("input", (e) => {
+        let v = e.target.value.replace(/\D/g, "");
+        e.target.value = v ? parseInt(v).toLocaleString("id-ID") : "";
+      });
+
+      async function initDB() {
+        const SQL = await initSqlJs({
+          locateFile: (f) =>
+            `https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.2/${f}`,
+        });
+        const saved = localStorage.getItem("cashflow_db");
+        if (saved) db = new SQL.Database(new Uint8Array(JSON.parse(saved)));
+        else db = new SQL.Database();
+        db.run(
+          `CREATE TABLE IF NOT EXISTS transactions(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT,amount REAL,type TEXT,category TEXT,date TEXT,created_at TEXT DEFAULT CURRENT_TIMESTAMP)`,
+        );
+        saveDB();
+        render();
+      }
+
+      function saveDB() {
+        localStorage.setItem(
+          "cashflow_db",
+          JSON.stringify(Array.from(db.export())),
+        );
+      }
+
+      function changeMonth(d) {
+        currentMonth += d;
+        if (currentMonth > 11) {
+          currentMonth = 0;
+          currentYear++;
+        }
+        if (currentMonth < 0) {
+          currentMonth = 11;
+          currentYear--;
+        }
+        render();
+      }
+
+      function openModal(type) {
+        txType = type;
+        document.getElementById("modalTitle").textContent =
+          type === "income" ? "Tambah Pemasukan" : "Tambah Pengeluaran";
+        document.getElementById("btnSave").className =
+          "btn-save " + (type === "income" ? "income" : "expense");
+        document.getElementById("txName").value = "";
+        document.getElementById("txAmount").value = "";
+        document.getElementById("txDate").value = new Date()
+          .toISOString()
+          .split("T")[0];
+        if (type === "income") document.getElementById("txCat").value = "Gaji";
+        else document.getElementById("txCat").value = "Makanan";
+        document.getElementById("modal").classList.add("active");
+      }
+      function closeModal() {
+        document.getElementById("modal").classList.remove("active");
+      }
+
+      function saveTx() {
+        const name = document.getElementById("txName").value.trim();
+        const amount = parseN(document.getElementById("txAmount").value);
+        const cat = document.getElementById("txCat").value;
+        const date = document.getElementById("txDate").value;
+        if (!name || amount <= 0) {
+          alert("Isi semua data");
+          return;
+        }
+        db.run(
+          "INSERT INTO transactions(name,amount,type,category,date) VALUES(?,?,?,?,?)",
+          [name, amount, txType, cat, date],
+        );
+        saveDB();
+        render();
+        closeModal();
+      }
+
+      function delTx(id) {
+        if (!confirm("Hapus transaksi?")) return;
+        db.run("DELETE FROM transactions WHERE id=?", [id]);
+        saveDB();
+        render();
+      }
+
+      function render() {
+        document.getElementById("monthLabel").textContent =
+          months[currentMonth] + " " + currentYear;
+        const pad = (n) => String(n).padStart(2, "0");
+        const mStr = currentYear + "-" + pad(currentMonth + 1);
+
+        const rows = db.exec(
+          `SELECT * FROM transactions WHERE date LIKE '${mStr}%' ORDER BY date DESC, id DESC`,
+        );
+        const txs = rows.length
+          ? rows[0].values.map((r) => ({
+              id: r[0],
+              name: r[1],
+              amount: r[2],
+              type: r[3],
+              category: r[4],
+              date: r[5],
+            }))
+          : [];
+
+        const totalIn = txs
+          .filter((t) => t.type === "income")
+          .reduce((a, t) => a + t.amount, 0);
+        const totalOut = txs
+          .filter((t) => t.type === "expense")
+          .reduce((a, t) => a + t.amount, 0);
+        const balance = totalIn - totalOut;
+
+        document.getElementById("statIn").textContent = fmtRp(totalIn);
+        document.getElementById("statOut").textContent = fmtRp(totalOut);
+        document.getElementById("statBal").textContent =
+          (balance >= 0 ? "" : "- ") + fmtRp(balance);
+        document.getElementById("statBal").style.color =
+          balance >= 0 ? "var(--blue)" : "var(--red)";
+        document.getElementById("statBalSub").textContent =
+          totalIn > 0
+            ? ((totalOut / totalIn) * 100).toFixed(0) + "% pengeluaran"
+            : "";
+
+        const list = document.getElementById("txList");
+        if (!txs.length) {
+          list.innerHTML =
+            '<div class="empty"><i data-lucide="inbox" style="width:48px;height:48px;color:var(--line)"></i><p style="margin-top:16px">Belum ada transaksi bulan ini</p></div>';
+          lucide.createIcons();
+          return;
+        }
+
+        // Group by date
+        const groups = {};
+        txs.forEach((t) => {
+          const d = t.date;
+          if (!groups[d]) groups[d] = [];
+          groups[d].push(t);
+        });
+        let html = "";
+        Object.keys(groups)
+          .sort()
+          .reverse()
+          .forEach((date) => {
+            const d = new Date(date);
+            html += `<div class="tx-day">${d.toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long" })}</div>`;
+            groups[date].forEach((t) => {
+              const icon = catIcons[t.category] || "📦";
+              html += `<div class="tx-item">
+        <div class="tx-icon" style="background:${t.type === "income" ? "var(--green-bg)" : "var(--red-bg)"}">${icon}</div>
+        <div class="tx-info"><div class="tx-name">${t.name}</div><div class="tx-cat">${t.category}</div></div>
+        <div class="tx-amount ${t.type}">${t.type === "income" ? "+" : "-"}Rp ${fmtN(t.amount)}</div>
+        <button class="tx-del" onclick="delTx(${t.id})"><i data-lucide="trash-2" style="width:14px;height:14px"></i></button>
+      </div>`;
+            });
+          });
+        list.innerHTML = html;
+        lucide.createIcons();
+      }
+
+      document.getElementById("modal").addEventListener("click", (e) => {
+        if (e.target === e.currentTarget) closeModal();
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") closeModal();
+      });
+      initDB();
+    </script>
+  </body>
+</html>
